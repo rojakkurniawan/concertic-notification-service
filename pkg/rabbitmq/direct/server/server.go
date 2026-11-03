@@ -11,9 +11,7 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-// Handler handles one delivery body.
-// direct.ErrMalformedMessage is acknowledged and dropped.
-// Any other error is negatively acknowledged and requeued.
+// Handler handles one delivery body, drops direct.ErrMalformedMessage, and requeues any other error.
 type Handler func(ctx context.Context, body []byte) error
 
 // Route is one consumed queue.
