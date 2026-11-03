@@ -1,0 +1,171 @@
+// Package mail sends email through an SMTP server using go-mail.
+package mail
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	gomail "github.com/wneessen/go-mail"
+)
+
+const (
+	_defaultPort         = 1025
+	_defaultFrom         = "noreply@concertic.local"
+	_defaultConnAttempts = 10
+	_defaultConnTimeout  = time.Second
+)
+
+// Client delivers mail through an SMTP connection.
+type Client struct {
+	port     int
+	from     string
+	attempts int
+	timeout  time.Duration
+
+	client *gomail.Client
+}
+
+// New creates an SMTP client and retries the first connection.
+func New(host string, opts ...Option) (*Client, error) {
+	if host == "" {
+		return nil, fmt.Errorf("mail.New: host must not be empty")
+	}
+
+	c := &Client{
+		port:     _defaultPort,
+		from:     _defaultFrom,
+		attempts: _defaultConnAttempts,
+		timeout:  _defaultConnTimeout,
+	}
+
+	for _, opt := range opts {
+		opt(c)
+	}
+
+	if c.port <= 0 {
+		return nil, fmt.Errorf("mail.New: port must be greater than zero")
+	}
+
+	if c.from == "" {
+		return nil, fmt.Errorf("mail.New: from address must not be empty")
+	}
+
+	if c.attempts <= 0 {
+		return nil, fmt.Errorf("mail.New: connection attempts must be greater than zero")
+	}
+
+	if c.timeout <= 0 {
+		return nil, fmt.Errorf("mail.New: connection timeout must be greater than zero")
+	}
+
+	client, err := gomail.NewClient(host,
+		gomail.WithPort(c.port),
+		gomail.WithTLSPolicy(gomail.NoTLS),
+		gomail.WithSMTPAuth(gomail.SMTPAuthNoAuth),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("mail.New: gomail.NewClient: %w", err)
+	}
+
+	c.client = client
+
+	var lastErr error
+
+	for attempt := 1; attempt <= c.attempts; attempt++ {
+		err = c.client.DialWithContext(context.Background())
+		if err == nil {
+			if closeErr := c.client.Close(); closeErr != nil {
+				return nil, fmt.Errorf("mail.New: client.Close: %w", closeErr)
+			}
+
+			return c, nil
+		}
+
+		lastErr = err
+
+		log.Printf("mail.New: connection attempt failed, attempts left: %d", c.attempts-attempt)
+
+		if attempt < c.attempts {
+			time.Sleep(c.timeout)
+		}
+	}
+
+	return nil, fmt.Errorf("mail.New: connection attempts exhausted: %w", lastErr)
+}
+
+// Send delivers a plain-text message from the configured sender.
+func (c *Client) Send(ctx context.Context, to, subject, body string) error {
+	message := gomail.NewMsg()
+
+	if err := message.From(c.from); err != nil {
+		return fmt.Errorf("mail.Client.Send: message.From: %w", err)
+	}
+
+	if err := message.To(to); err != nil {
+		return fmt.Errorf("mail.Client.Send: message.To: %w", err)
+	}
+
+	message.Subject(subject)
+	message.SetBodyString(gomail.TypeTextPlain, body)
+
+	if err := c.client.DialAndSendWithContext(ctx, message); err != nil {
+		return fmt.Errorf("mail.Client.Send: client.DialAndSendWithContext: %w", err)
+	}
+
+	return nil
+}
+
+// SendHTML delivers an HTML message. images are inline PNG files keyed by content ID.
+func (c *Client) SendHTML(ctx context.Context, to, subject, body string, images map[string][]byte) error {
+	message := gomail.NewMsg()
+
+	if err := message.From(c.from); err != nil {
+		return fmt.Errorf("mail.Client.SendHTML: message.From: %w", err)
+	}
+
+	if err := message.To(to); err != nil {
+		return fmt.Errorf("mail.Client.SendHTML: message.To: %w", err)
+	}
+
+	message.Subject(subject)
+	message.SetBodyString(gomail.TypeTextHTML, body)
+
+	for id, png := range images {
+		if err := message.EmbedReader(id+".png", bytes.NewReader(png), gomail.WithFileContentID(id)); err != nil {
+			return fmt.Errorf("mail.Client.SendHTML: message.EmbedReader: %w", err)
+		}
+	}
+
+	if err := c.client.DialAndSendWithContext(ctx, message); err != nil {
+		return fmt.Errorf("mail.Client.SendHTML: client.DialAndSendWithContext: %w", err)
+	}
+
+	return nil
+}
+
+// Ping verifies that the SMTP server accepts a connection.
+func (c *Client) Ping(ctx context.Context) error {
+	if c.client == nil {
+		return fmt.Errorf("mail.Client.Ping: client is nil")
+	}
+
+	if err := c.client.DialWithContext(ctx); err != nil {
+		return fmt.Errorf("mail.Client.Ping: client.DialWithContext: %w", err)
+	}
+
+	if err := c.client.Close(); err != nil {
+		return fmt.Errorf("mail.Client.Ping: client.Close: %w", err)
+	}
+
+	return nil
+}
+
+// Close closes the SMTP client.
+func (c *Client) Close() {
+	if c.client != nil {
+		_ = c.client.Close()
+	}
+}
