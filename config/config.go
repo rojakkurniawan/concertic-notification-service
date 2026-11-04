@@ -35,9 +35,12 @@ type (
 	}
 
 	smtp struct {
-		Host string `env:"SMTP_HOST" envDefault:"localhost"`
-		Port int    `env:"SMTP_PORT" envDefault:"1025"`
-		From string `env:"SMTP_FROM" envDefault:"noreply@concertic.local"`
+		Host     string `env:"SMTP_HOST" envDefault:"localhost"`
+		Port     int    `env:"SMTP_PORT" envDefault:"1025"`
+		From     string `env:"SMTP_FROM" envDefault:"noreply@concertic.local"`
+		Username string `env:"SMTP_USERNAME"`
+		Password string `env:"SMTP_PASSWORD"`
+		TLS      bool   `env:"SMTP_TLS" envDefault:"false"`
 	}
 
 	metrics struct {

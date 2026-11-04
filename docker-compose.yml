@@ -29,6 +29,9 @@ services:
       RABBITMQ_URL: amqp://concertic:concertic@host.docker.internal:5672/
       SMTP_HOST: mailpit
       SMTP_PORT: "1025"
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+      SMTP_TLS: "false"
     ports:
       - "8083:8083"
     depends_on:

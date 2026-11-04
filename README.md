@@ -57,13 +57,18 @@ RABBITMQ_URL=amqp://concertic:concertic@localhost:5672/
 SMTP_HOST=localhost
 SMTP_PORT=1025
 SMTP_FROM=noreply@concertic.local
+SMTP_USERNAME=
+SMTP_PASSWORD=
+SMTP_TLS=false
 
 METRICS_ENABLED=true
 ```
 
 `RABBITMQ_URL` harus mengarah ke RabbitMQ yang sama dengan Order Service. Notification Service tidak menyimpan pesanan dan tidak menyediakan endpoint login.
 
-`SMTP_HOST` dan `SMTP_PORT` mengarah ke Mailpit saat pengembangan. Antarmuka Mailpit ada di [http://localhost:8025](http://localhost:8025).
+`SMTP_HOST` dan `SMTP_PORT` mengarah ke Mailpit saat pengembangan. Antarmuka Mailpit ada di [http://localhost:8025](http://localhost:8025). Biarkan `SMTP_USERNAME` dan `SMTP_PASSWORD` kosong, serta `SMTP_TLS=false`.
+
+Untuk SMTP produksi, isi host, port, pengirim, username, dan password penyedia, lalu set `SMTP_TLS=true`. Port `587` memakai STARTTLS. Port `465` memakai TLS implisit.
 
 ## Running with Docker
 
@@ -82,7 +87,7 @@ Pada konfigurasi Docker Compose saat ini, aplikasi menggunakan:
 - RabbitMQ melalui `host.docker.internal:5672`.
 - SMTP Mailpit melalui `mailpit:1025` di jaringan Docker.
 
-Nilai `RABBITMQ_URL`, `SMTP_HOST`, dan `SMTP_PORT` untuk container ditetapkan di `docker-compose.yml` dan menimpa nilai pada `.env`.
+Nilai `RABBITMQ_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, dan `SMTP_TLS` untuk container ditetapkan di `docker-compose.yml` dan menimpa nilai pada `.env`, sehingga container lokal tetap memakai Mailpit tanpa autentikasi.
 
 Lihat status container:
 

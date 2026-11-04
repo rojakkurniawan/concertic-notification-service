@@ -22,6 +22,9 @@ const (
 type Client struct {
 	port     int
 	from     string
+	username string
+	password string
+	tls      bool
 	attempts int
 	timeout  time.Duration
 
@@ -61,11 +64,11 @@ func New(host string, opts ...Option) (*Client, error) {
 		return nil, fmt.Errorf("mail.New: connection timeout must be greater than zero")
 	}
 
-	client, err := gomail.NewClient(host,
-		gomail.WithPort(c.port),
-		gomail.WithTLSPolicy(gomail.NoTLS),
-		gomail.WithSMTPAuth(gomail.SMTPAuthNoAuth),
-	)
+	if (c.username == "") != (c.password == "") {
+		return nil, fmt.Errorf("mail.New: SMTP username and password must both be set or both be empty")
+	}
+
+	client, err := gomail.NewClient(host, c.clientOptions()...)
 	if err != nil {
 		return nil, fmt.Errorf("mail.New: gomail.NewClient: %w", err)
 	}
@@ -161,6 +164,38 @@ func (c *Client) Ping(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+func (c *Client) clientOptions() []gomail.Option {
+	opts := []gomail.Option{
+		gomail.WithPort(c.port),
+		gomail.WithTLSPolicy(gomail.NoTLS),
+		gomail.WithSMTPAuth(gomail.SMTPAuthNoAuth),
+	}
+
+	if c.tls {
+		if c.port == 465 {
+			opts = []gomail.Option{
+				gomail.WithPort(c.port),
+				gomail.WithSSL(),
+			}
+		} else {
+			opts = []gomail.Option{
+				gomail.WithPort(c.port),
+				gomail.WithTLSPolicy(gomail.TLSMandatory),
+			}
+		}
+	}
+
+	if c.username != "" {
+		opts = append(opts,
+			gomail.WithSMTPAuth(gomail.SMTPAuthPlain),
+			gomail.WithUsername(c.username),
+			gomail.WithPassword(c.password),
+		)
+	}
+
+	return opts
 }
 
 // Close closes the SMTP client.

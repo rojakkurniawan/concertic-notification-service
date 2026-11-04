@@ -41,7 +41,13 @@ func Run(cfg *config.Config) {
 	}
 	defer rabbitClient.Close()
 
-	mailClient, err := mail.New(cfg.SMTP.Host, mail.Port(cfg.SMTP.Port), mail.From(cfg.SMTP.From))
+	mailClient, err := mail.New(
+		cfg.SMTP.Host,
+		mail.Port(cfg.SMTP.Port),
+		mail.From(cfg.SMTP.From),
+		mail.Auth(cfg.SMTP.Username, cfg.SMTP.Password),
+		mail.TLS(cfg.SMTP.TLS),
+	)
 	if err != nil {
 		l.Fatal(fmt.Errorf("app.Run: mail.New: %w", err))
 	}
