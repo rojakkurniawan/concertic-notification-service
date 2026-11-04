@@ -92,8 +92,8 @@ const mailHead = `<!DOCTYPE html>
   <title>{{.Title}}</title>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap">
 </head>
-<body style="margin:0;padding:0;background:#f4f1ea;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:24px 12px;">
+<body style="margin:0;padding:0;background:#ffffff;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:24px 12px;">
     <tr>
       <td align="center">
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border:1px solid #e4ddd0;border-radius:12px;overflow:hidden;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;color:#1c1915;">
@@ -165,8 +165,8 @@ var ticketsTemplate = template.Must(template.New("tickets").Parse(`<!DOCTYPE htm
 <title>Tiket Pesanan</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap">
 </head>
-<body style="margin:0;padding:0;background:#f4f1ea;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:24px 12px;"><tr><td align="center">
+<body style="margin:0;padding:0;background:#ffffff;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:24px 12px;"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border:1px solid #e4ddd0;border-radius:12px;overflow:hidden;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;color:#1c1915;">
 <tr><td style="padding:20px 24px;background:#1f3d32;color:#f7f4ee;"><div style="font-size:14px;font-weight:700;">Concertic</div><div style="margin-top:8px;font-size:20px;font-weight:700;">Tiket Pesanan</div></td></tr>
 <tr><td style="padding:24px 24px 8px;">
@@ -194,8 +194,8 @@ var oneTicketTemplate = template.Must(template.New("one").Parse(`<!DOCTYPE html>
 <title>Tiket Anda</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap">
 </head>
-<body style="margin:0;padding:0;background:#f4f1ea;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4f1ea;padding:24px 12px;"><tr><td align="center">
+<body style="margin:0;padding:0;background:#ffffff;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ffffff;padding:24px 12px;"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background:#ffffff;border:1px solid #e4ddd0;border-radius:12px;overflow:hidden;font-family:'Plus Jakarta Sans',Arial,Helvetica,sans-serif;color:#1c1915;">
 <tr><td style="padding:20px 24px;background:#1f3d32;color:#f7f4ee;"><div style="font-size:14px;font-weight:700;">Concertic</div><div style="margin-top:8px;font-size:20px;font-weight:700;">Tiket Anda</div></td></tr>
 <tr><td style="padding:24px 24px 8px;">
