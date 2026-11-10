@@ -16,10 +16,12 @@ const (
 	_defaultFrom         = "noreply@concertic.local"
 	_defaultConnAttempts = 10
 	_defaultConnTimeout  = time.Second
+	_sendTimeout         = 15 * time.Second
 )
 
 // Client delivers mail through an SMTP connection.
 type Client struct {
+	host     string
 	port     int
 	from     string
 	username string
@@ -27,8 +29,6 @@ type Client struct {
 	tls      bool
 	attempts int
 	timeout  time.Duration
-
-	client *gomail.Client
 }
 
 // New creates an SMTP client and retries the first connection.
@@ -68,19 +68,20 @@ func New(host string, opts ...Option) (*Client, error) {
 		return nil, fmt.Errorf("mail.New: SMTP username and password must both be set or both be empty")
 	}
 
-	client, err := gomail.NewClient(host, c.clientOptions()...)
-	if err != nil {
-		return nil, fmt.Errorf("mail.New: gomail.NewClient: %w", err)
-	}
-
-	c.client = client
+	c.host = host
 
 	var lastErr error
 
 	for attempt := 1; attempt <= c.attempts; attempt++ {
-		err = c.client.DialWithContext(context.Background())
+		client, err := c.open()
+		if err != nil {
+			return nil, fmt.Errorf("mail.New: open: %w", err)
+		}
+
+		err = client.DialWithContext(context.Background())
+		closeErr := client.Close()
 		if err == nil {
-			if closeErr := c.client.Close(); closeErr != nil {
+			if closeErr != nil {
 				return nil, fmt.Errorf("mail.New: client.Close: %w", closeErr)
 			}
 
@@ -114,8 +115,8 @@ func (c *Client) Send(ctx context.Context, to, subject, body string) error {
 	message.Subject(subject)
 	message.SetBodyString(gomail.TypeTextPlain, body)
 
-	if err := c.client.DialAndSendWithContext(ctx, message); err != nil {
-		return fmt.Errorf("mail.Client.Send: client.DialAndSendWithContext: %w", err)
+	if err := c.deliver(ctx, message); err != nil {
+		return fmt.Errorf("mail.Client.Send: deliver: %w", err)
 	}
 
 	return nil
@@ -142,8 +143,8 @@ func (c *Client) SendHTML(ctx context.Context, to, subject, body string, images 
 		}
 	}
 
-	if err := c.client.DialAndSendWithContext(ctx, message); err != nil {
-		return fmt.Errorf("mail.Client.SendHTML: client.DialAndSendWithContext: %w", err)
+	if err := c.deliver(ctx, message); err != nil {
+		return fmt.Errorf("mail.Client.SendHTML: deliver: %w", err)
 	}
 
 	return nil
@@ -151,24 +152,54 @@ func (c *Client) SendHTML(ctx context.Context, to, subject, body string, images 
 
 // Ping verifies that the SMTP server accepts a connection.
 func (c *Client) Ping(ctx context.Context) error {
-	if c.client == nil {
-		return fmt.Errorf("mail.Client.Ping: client is nil")
+	client, err := c.open()
+	if err != nil {
+		return fmt.Errorf("mail.Client.Ping: open: %w", err)
 	}
 
-	if err := c.client.DialWithContext(ctx); err != nil {
+	if err := client.DialWithContext(ctx); err != nil {
+		_ = client.Close()
+
 		return fmt.Errorf("mail.Client.Ping: client.DialWithContext: %w", err)
 	}
 
-	if err := c.client.Close(); err != nil {
+	if err := client.Close(); err != nil {
 		return fmt.Errorf("mail.Client.Ping: client.Close: %w", err)
 	}
 
 	return nil
 }
 
+func (c *Client) deliver(ctx context.Context, message *gomail.Msg) error {
+	client, err := c.open()
+	if err != nil {
+		return fmt.Errorf("open: %w", err)
+	}
+	defer client.Close()
+
+	sendCtx, cancel := context.WithTimeout(ctx, _sendTimeout)
+	defer cancel()
+
+	if err := client.DialAndSendWithContext(sendCtx, message); err != nil {
+		return fmt.Errorf("client.DialAndSendWithContext: %w", err)
+	}
+
+	return nil
+}
+
+func (c *Client) open() (*gomail.Client, error) {
+	client, err := gomail.NewClient(c.host, c.clientOptions()...)
+	if err != nil {
+		return nil, fmt.Errorf("gomail.NewClient: %w", err)
+	}
+
+	return client, nil
+}
+
 func (c *Client) clientOptions() []gomail.Option {
 	opts := []gomail.Option{
 		gomail.WithPort(c.port),
+		gomail.WithTimeout(_sendTimeout),
 		gomail.WithTLSPolicy(gomail.NoTLS),
 		gomail.WithSMTPAuth(gomail.SMTPAuthNoAuth),
 	}
@@ -177,11 +208,13 @@ func (c *Client) clientOptions() []gomail.Option {
 		if c.port == 465 {
 			opts = []gomail.Option{
 				gomail.WithPort(c.port),
+				gomail.WithTimeout(_sendTimeout),
 				gomail.WithSSL(),
 			}
 		} else {
 			opts = []gomail.Option{
 				gomail.WithPort(c.port),
+				gomail.WithTimeout(_sendTimeout),
 				gomail.WithTLSPolicy(gomail.TLSMandatory),
 			}
 		}
@@ -199,8 +232,4 @@ func (c *Client) clientOptions() []gomail.Option {
 }
 
 // Close closes the SMTP client.
-func (c *Client) Close() {
-	if c.client != nil {
-		_ = c.client.Close()
-	}
-}
+func (c *Client) Close() {}

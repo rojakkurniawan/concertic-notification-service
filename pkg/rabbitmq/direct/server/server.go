@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/rojakkurniawan/concertic-notification-service/pkg/logger"
@@ -221,7 +222,10 @@ func (s *Server) handle(queue string, delivery amqp.Delivery) {
 		return
 	}
 
-	err := route.Handler(context.Background(), delivery.Body)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	err := route.Handler(ctx, delivery.Body)
 	if err != nil {
 		if errors.Is(err, direct.ErrMalformedMessage) {
 			s.logger.Error(fmt.Errorf("direct.Server.handle: %s: %w", queue, err))

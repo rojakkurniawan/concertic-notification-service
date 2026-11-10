@@ -66,7 +66,7 @@ func Run(cfg *config.Config) {
 	}
 
 	httpServer := httpserver.New(l, httpserver.Port(cfg.HTTP.Port))
-	restapi.NewRouter(httpServer.App, []restapi.HealthChecker{rabbitClient, mailClient}, initMetrics(cfg), l)
+	restapi.NewRouter(httpServer.App, []restapi.HealthChecker{rabbitClient}, initMetrics(cfg), l)
 
 	s := servers{http: httpServer, amqp: amqpServer}
 	s.start()
