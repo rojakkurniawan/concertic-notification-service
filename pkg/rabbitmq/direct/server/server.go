@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	amqp "github.com/rabbitmq/amqp091-go"
@@ -33,6 +34,7 @@ type Server struct {
 	queues   []string
 	routes   map[string]Route
 	prefetch int
+	channel  sync.Mutex
 
 	incoming map[string]<-chan amqp.Delivery
 	stop     chan struct{}
@@ -43,7 +45,7 @@ type Server struct {
 }
 
 // New connects, declares the exchange and queues, and starts consuming the routes.
-func New(url, exchange string, queues []string, routes map[string]Route, l logger.Interface) (*Server, error) {
+func New(url, exchange string, queues []string, routes map[string]Route, l logger.Interface, opts ...Option) (*Server, error) {
 	group, _ := errgroup.WithContext(context.Background())
 	group.SetLimit(1)
 
@@ -56,6 +58,10 @@ func New(url, exchange string, queues []string, routes map[string]Route, l logge
 		notify:   make(chan error, 1),
 		eg:       group,
 		logger:   l,
+	}
+
+	for _, opt := range opts {
+		opt(s)
 	}
 
 	conn, err := direct.New(url)
@@ -77,7 +83,7 @@ func New(url, exchange string, queues []string, routes map[string]Route, l logge
 		return nil, fmt.Errorf("direct.Server.New: %w", err)
 	}
 
-	if err := conn.Channel.Qos(s.prefetch, 0, false); err != nil {
+	if err := conn.Channel.Qos(s.prefetch, 0, true); err != nil {
 		conn.Close()
 
 		return nil, fmt.Errorf("direct.Server.New: Qos: %w", err)
@@ -152,8 +158,25 @@ func (s *Server) Shutdown() error {
 
 func (s *Server) loop() error {
 	merged := make(chan inbound)
+	jobs := make(chan inbound)
 	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+
+	var workers sync.WaitGroup
+	for i := 0; i < s.prefetch; i++ {
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			for item := range jobs {
+				s.handle(item.queue, item.delivery)
+			}
+		}()
+	}
+
+	defer func() {
+		cancel()
+		close(jobs)
+		workers.Wait()
+	}()
 
 	for queue, deliveries := range s.incoming {
 		go s.forward(ctx, merged, queue, deliveries)
@@ -164,19 +187,19 @@ func (s *Server) loop() error {
 	for {
 		select {
 		case <-s.stop:
-			cancel()
-
 			return nil
 		case amqpErr := <-connClosed:
-			cancel()
-
 			if amqpErr == nil {
 				return fmt.Errorf("direct.Server: connection closed")
 			}
 
 			return fmt.Errorf("direct.Server: connection closed: %w", amqpErr)
 		case item := <-merged:
-			s.handle(item.queue, item.delivery)
+			select {
+			case <-s.stop:
+				return nil
+			case jobs <- item:
+			}
 		}
 	}
 }
@@ -244,12 +267,18 @@ func (s *Server) handle(queue string, delivery amqp.Delivery) {
 }
 
 func (s *Server) ack(delivery amqp.Delivery) {
+	s.channel.Lock()
+	defer s.channel.Unlock()
+
 	if err := s.conn.Ack(delivery); err != nil {
 		s.logger.Error(fmt.Errorf("direct.Server.ack: %w", err))
 	}
 }
 
 func (s *Server) nack(delivery amqp.Delivery, requeue bool) {
+	s.channel.Lock()
+	defer s.channel.Unlock()
+
 	if err := s.conn.Nack(delivery, requeue); err != nil {
 		s.logger.Error(fmt.Errorf("direct.Server.nack: %w", err))
 	}

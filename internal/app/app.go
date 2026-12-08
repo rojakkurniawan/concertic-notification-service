@@ -60,6 +60,7 @@ func Run(cfg *config.Config) {
 		amqpctrl.Queues(),
 		amqpctrl.NewRouter(notices),
 		l,
+		rmqserver.Prefetch(10),
 	)
 	if err != nil {
 		l.Fatal(fmt.Errorf("app.Run: rmqserver.New: %w", err))
